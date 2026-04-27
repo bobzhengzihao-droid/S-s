@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>班级每日反馈表</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #4A6FA5;
+            --bg: #f0f3f7;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-light: #475569;
+            --border: #cbd5e1;
+            --shadow: 0 4px 12px rgba(0,0,0,0.05);
+            --radius: 16px;
+            --input-bg: #f8fafc;
+            --danger: #b91c1c;
+            --success: #047857;
+            --table-header-bg: #d9f0e1;
+            --table-header-text: #1e4620;
+            --table-border: #b8d4be;
+            --table-row-even: #f8fafc;
+            --nav-height: 64px;
+            --col1-width: 40px;
+            --col2-width: 80px;
+            --col-data-width: 90px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text);
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; padding-bottom: calc(var(--nav-height) + 20px);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container { width: 100%; max-width: 960px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+        .header { background: var(--card-bg); border-radius: var(--radius); padding: 10px 14px; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border); flex-wrap: wrap; gap: 6px; }
+        .class-selector { display: flex; align-items: center; gap: 6px; }
+        .class-name-display { font-weight: 700; font-size: 1rem; color: var(--primary); cursor: pointer; padding: 4px 8px; border-radius: 8px; background: #f1f5f9; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .btn { background: var(--accent); color: white; border: none; padding: 6px 12px; border-radius: 30px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: 0.2s; box-shadow: 0 2px 8px rgba(74,111,165,0.3); white-space: nowrap; }
+        .btn:active { transform: scale(0.96); }
+        .btn-outline { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; }
+        .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 20px; }
+        .btn-xs { padding: 3px 8px; font-size: 11px; border-radius: 16px; background: #e2e8f0; color: var(--text); box-shadow: none; }
+        .card { background: var(--card-bg); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+        .card-title { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+        .nav-tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.95); border-radius: 40px; padding: 4px; box-shadow: var(--shadow); border: 1px solid var(--border); position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 500px; z-index: 20; }
+        .nav-tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 30px; font-weight: 600; font-size: 12px; color: var(--text-light); cursor: pointer; background: transparent; border: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .nav-tab.active { background: var(--accent); color: white; }
+        .table-wrapper { overflow: auto; border-radius: 10px; border: 1px solid var(--table-border); max-height: 60vh; position: relative; background: white; }
+        table { border-collapse: collapse; font-size: 13px; background: white; width: auto; min-width: 100%; }
+        th { background: var(--table-header-bg); color: var(--table-header-text); font-weight: 600; padding: 6px 8px; text-align: center; border: 1px solid var(--table-border); white-space: nowrap; position: sticky; top: 0; z-index: 2; font-size: 13px; }
+        td { padding: 6px 8px; text-align: center; border: 1px solid var(--table-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+        tbody tr:nth-child(even) { background-color: var(--table-row-even); }
+        th:first-child, td:first-child { position: sticky; left: 0; z-index: 3; width: var(--col1-width); min-width: var(--col1-width); background-color: inherit; }
+        th:first-child { z-index: 5; background-color: var(--table-header-bg); }
+        th:nth-child(2), td:nth-child(2) { position: sticky; left: var(--col1-width); z-index: 3; width: var(--col2-width); min-width: var(--col2-width); background-color: inherit; }
+        th:nth-child(2) { z-index: 5; background-color: var(--table-header-bg); }
+        th:not(:first-child):not(:nth-child(2)), td:not(:first-child):not(:nth-child(2)) { min-width: var(--col-data-width); }
+        .cell-input { border: 1px solid transparent; background: transparent; padding: 4px 6px; font-size: 13px; text-align: center; border-radius: 4px; outline: none; width: 100%; box-sizing: border-box; }
+        .cell-input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 2px rgba(74,111,165,0.2); }
+        .save-indicator { font-size: 11px; color: var(--success); font-weight: 600; }
+        .empty-state { text-align: center; padding: 20px; color: var(--text-light); font-size: 13px; }
+        .th-input { width: 100%; border: none; background: transparent; font-weight: 500; text-align: center; color: inherit; font-size: inherit; outline: none; padding: 2px; }
+        .th-input:focus { background: rgba(255,255,255,0.6); border-radius: 4px; }
+        .date-chip { background: var(--input-bg); padding: 6px 12px; border-radius: 20px; font-weight: 600; font-size: 12px; border: 1.5px solid var(--border); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+        .date-chip.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .date-chip .delete-date { cursor: pointer; font-weight: bold; margin-left: 4px; color: inherit; opacity: 0.7; }
+        .date-chip .delete-date:hover { opacity: 1; }
+        .color-input { width: 28px; height: 28px; border: none; padding: 0; cursor: pointer; vertical-align: middle; }
+        .style-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 12px; }
+        .title-wrapper { display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+        .capsule-btn { background: #f1f5f9; border: 1px solid var(--border); border-radius: 30px; padding: 8px 16px; font-weight: 600; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%; transition: background 0.2s; color: var(--text); }
+        .collapsible { margin-bottom: 6px; }
+        .collapsible-content { padding: 10px; background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 6px; border: 1px solid var(--border); display: none; }
+        .float-btn { position: fixed; z-index: 30; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: none; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; touch-action: none; user-select: none; }
+        .tool-popup { position: fixed; z-index: 31; background: white; border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); padding: 12px; display: none; flex-direction: column; gap: 8px; max-width: 320px; width: 90%; }
+        .tool-popup.open { display: flex; }
+        .popup-header { display: flex; justify-content: space-between; align-items: center; cursor: move; }
+        .popup-header span { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+        .close-popup { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-light); padding: 0 4px; }
+        .quick-tag { padding: 5px 10px; border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; background: #e2e8f0; color: var(--text); white-space: nowrap; }
+        .color-dot { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: 0.15s; }
+        .tool-edit-panel { display: none; flex-direction: column; gap: 6px; }
+        .tool-edit-row { display: flex; align-items: center; gap: 6px; }
+        .tool-edit-row input[type="text"] { flex: 1; padding: 4px 8px; border-radius: 16px; border: 1px solid var(--border); font-size: 12px; }
+        .tool-edit-row input[type="color"] { width: 36px; height: 28px; border: none; cursor: pointer; }
+
+        .class-card { display: flex; justify-content: space-between; align-items: center; background: var(--input-bg); border-radius: 12px; padding: 10px 14px; border: 1px solid var(--border); margin-bottom: 6px; cursor: pointer; transition: background 0.2s; }
+        .class-card:hover { background: #e9eef3; }
+        .class-card-name { font-weight: 700; flex: 1; }
+
+        .student-modal { background: var(--card-bg); border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); margin-top: 8px; padding: 12px; border: 1px solid var(--border); display: none; flex-direction: column; gap: 10px; }
+        .student-modal.open { display: flex; }
+        .student-list-item { display: flex; justify-content: space-between; align-items: center; background: var(--input-bg); border-radius: 10px; padding: 8px 12px; margin-bottom: 4px; border: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+<div class="container" id="app">
+    <div class="header">
+        <div class="class-selector">
+            <span>🏫</span>
+            <span class="class-name-display" id="currentClassName" onclick="switchView('classes')">未选择</span>
+            <button class="btn btn-xs" onclick="switchView('classes')">切换</button>
+        </div>
+        <div>
+            <button class="btn btn-sm btn-outline" onclick="exportAllData()">💾 备份</button>
+            <button class="btn btn-sm btn-outline" onclick="importAllDataPrompt()">📥 恢复</button>
+        </div>
+    </div>
+
+    <div id="view-classes" class="view">
+        <div class="card">
+            <div class="card-title">📚 班级管理</div>
+            <div style="display:flex;gap:6px;">
+                <input type="text" class="input" id="newClassName" placeholder="新班级名称" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--border);">
+                <button class="btn" onclick="addClass()">➕ 新建</button>
+            </div>
+            <div id="classListContainer"></div>
+        </div>
+    </div>
+
+    <div id="view-feedback" class="view" style="display:none;">
+        <div class="card">
+            <div class="card-title">📝 每日反馈</div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span style="font-size:13px;">当前日期：</span>
+                <input type="text" class="input" id="dateLabelInput" style="width:100px;padding:8px;" placeholder="如 Week1">
+                <button class="btn btn-sm" onclick="goToDate()">前往</button>
+                <button class="btn btn-sm btn-outline" onclick="createNewDate()">+ 新建</button>
+                <button class="btn btn-sm btn-outline" onclick="renameCurrentDate()">✏️ 重命名</button>
+                <button class="btn btn-sm btn-outline" style="color:var(--danger);" onclick="deleteCurrentDate()">🗑️ 删除当前</button>
+            </div>
+            <div id="dateSelector" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="save-indicator" id="saveStatus">✅ 已自动保存</div>
+                <button class="btn btn-outline btn-sm" onclick="switchToFullTable()">📊 完整表格</button>
+            </div>
+        </div>
+        <div class="collapsible">
+            <button class="capsule-btn" onclick="toggleCollapse(this)"><span>🎨 表格样式</span><span class="arrow">▼</span></button>
+            <div class="collapsible-content">
+                <div class="style-row">
+                    <span>表头背景:</span><input type="color" class="color-input" id="styleHeaderBg" onchange="applyStyleColor('headerBg', this.value)">
+                    <span>表头文字:</span><input type="color" class="color-input" id="styleHeaderText" onchange="applyStyleColor('headerText', this.value)">
+                    <span>边框:</span><input type="color" class="color-input" id="styleBorder" onchange="applyStyleColor('border', this.value)">
+                    <span>斑马纹:</span><input type="color" class="color-input" id="styleRowEven" onchange="applyStyleColor('rowEven', this.value)">
+                </div>
+                <div class="style-row"><span>行高 (px):</span><input type="number" class="input" id="styleRowHeight" min="24" max="60" style="width:60px;" onchange="applyRowHeight()"></div>
+            </div>
+        </div>
+        <div class="collapsible">
+            <button class="capsule-btn" onclick="toggleCollapse(this)"><span>📐 列设置</span><span class="arrow">▼</span></button>
+            <div class="collapsible-content">
+                <div id="columnEditor" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;"></div>
+            </div>
+        </div>
+        <div class="card" style="padding:6px;">
+            <div class="table-wrapper">
+                <table id="feedbackTable"><thead id="feedbackTableHead"></thead><tbody id="feedbackTableBody"></tbody></table>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-fulltable" class="view" style="display:none;">
+        <div class="card">
+            <div class="card-title">📄 完整反馈表</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="switchView('feedback')">↩️ 返回</button>
+                <button class="btn btn-sm" onclick="printTable()">🖨️ 打印</button>
+                <button class="btn btn-sm" onclick="downloadCSV()">📥 CSV</button>
+                <button class="btn btn-sm" style="background:#047857;" onclick="exportStyledExcel()">📊 Excel</button>
+                <button class="btn btn-sm" style="background:#b45309;" onclick="exportAsImage()">🖼️ 导出图片</button>
+            </div>
+        </div>
+        <div class="card" style="padding:6px;">
+            <div class="table-wrapper" id="fullTableWrapper">
+                <div class="title-wrapper"><input type="text" id="fullTableTitleInput" style="font-size:1.2rem;font-weight:700;border:none;background:transparent;text-align:center;width:100%;color:var(--primary);" placeholder="标题"></div>
+                <table id="fullTable"><thead id="fullTableHead"></thead><tbody id="fullTableBody"></tbody></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="float-btn" id="floatBtn" onmousedown="startDragFloat(event)" ontouchstart="startDragFloat(event)" onclick="togglePopup()">⚡</div>
+<div class="tool-popup" id="toolPopup">
+    <div class="popup-header" id="popupHeader" onmousedown="startDragPopup(event)" ontouchstart="startDragPopup(event)">
+        <span>快捷工具 <button class="btn btn-xs" onclick="openToolEditor()">⚙️</button></span>
+        <button class="close-popup" onclick="closePopup()">✕</button>
+    </div>
+    <div id="toolItems" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+    <div class="tool-edit-panel" id="toolEditPanel"></div>
+    <div style="display:flex;justify-content:flex-end;gap:6px;"><button class="btn btn-xs" id="btnSaveTools" style="display:none;" onclick="saveToolChanges()">💾 保存</button></div>
+</div>
+
+<div class="nav-tabs">
+    <button class="nav-tab" data-view="classes" onclick="switchView('classes')">🏫 班级</button>
+    <button class="nav-tab" data-view="feedback" onclick="switchView('feedback')">✏️ 反馈</button>
+    <button class="nav-tab" data-view="fulltable" onclick="switchToFullTable()">📋 总表</button>
+</div>
+
+<script>
+(function() {
+    const STORAGE_CLASSES = 'fb_classes_v12';
+    const STORAGE_FEEDBACK = 'fb_data_v12';
+    const STORAGE_TOOLS = 'fb_tools_v12';
+    let currentClassId = null;
+    let currentDateLabel = 'Day1';
+    let saveTimer = null;
+    let activeCell = null;
+    let isDraggingFloat = false, isDraggingPopup = false, startX, startY, startLeft, startTop;
+    let activeStudentModal = null;
+
+    const DEFAULT_TOOLS = [
+        { type:'text', label:'A+', style:'background:#d1fae5; color:#065f46;' },
+        { type:'text', label:'A', style:'background:#dbeafe; color:#1e40af;' },
+        { type:'text', label:'需完整拼读', style:'background:#fee2e2; color:#991b1b;' },
+        { type:'text', label:'已完成', style:'background:#e0e7ff; color:#3730a3;' },
+        { type:'text', label:'未完成', style:'background:#fef3c7; color:#92400e;' },
+        { type:'text', label:'清空', style:'background:#f1f5f9; color:#1e293b;' },
+        { type:'color', color:'#fca5a5', label:'红' },
+        { type:'color', color:'#86efac', label:'绿' },
+        { type:'color', color:'#fde047', label:'黄' },
+        { type:'color', color:'#93c5fd', label:'蓝' },
+        { type:'color', color:'', label:'清除' }
+    ];
+
+    function loadTools() { try { return JSON.parse(localStorage.getItem(STORAGE_TOOLS)) || DEFAULT_TOOLS; } catch(e) { return DEFAULT_TOOLS; } }
+    function saveTools(tools) { localStorage.setItem(STORAGE_TOOLS, JSON.stringify(tools)); }
+
+    function defaultClasses() {
+        return [{
+            id: 'c1', name: '一年级1班',
+            students: ['容俊岳','史贝晨','唐禄恒','唐瑞航','汪栎宸','胥瑾年','依依','黄梓乔','梅舒雯','张昱天','嘟嘟','龙钰栗','凌梓心','牟家锐','王沛霖','江成蹊','姚煜昕','小妤'],
+            columns: ['听写(满分12)','小测(满分10)','自学资料','笔记','语音作业','小书童','备注'],
+            rowHeight: 32,
+            tableColors: { headerBg: '#d9f0e1', headerText: '#1e4620', border: '#b8d4be', rowEven: '#f8fafc' }
+        }];
+    }
+
+    function loadClasses() { try { return JSON.parse(localStorage.getItem(STORAGE_CLASSES)) || defaultClasses(); } catch(e) { return defaultClasses(); } }
+    function saveClasses(classes) { localStorage.setItem(STORAGE_CLASSES, JSON.stringify(classes)); }
+    function loadFeedback() { try { return JSON.parse(localStorage.getItem(STORAGE_FEEDBACK)) || {}; } catch(e) { return {}; } }
+    function saveFeedback(fb) { localStorage.setItem(STORAGE_FEEDBACK, JSON.stringify(fb)); }
+    function getCurrentClass() { const classes = loadClasses(); return classes.find(c => c.id === currentClassId) || classes[0] || null; }
+    function feedbackKey(classId, dateLabel) { return `${classId}|${dateLabel}`; }
+
+    function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+    function naturalSort(a,b) { const re = /(\d+)/g; const aP = a.split(re).filter(Boolean); const bP = b.split(re).filter(Boolean); for (let i=0; i<Math.max(aP.length,bP.length); i++) { const av = aP[i]||''; const bv = bP[i]||''; const an = parseInt(av,10); const bn = parseInt(bv,10); if (!isNaN(an) && !isNaN(bn)) { if (an !== bn) return an-bn; } else if (av !== bv) return av.localeCompare(bv); } return 0; }
+
+    function migrateData() {
+        let classes = loadClasses(); let changed = false;
+        classes.forEach(c => { if (!c.columns) { c.columns = ['听写(满分12)','小测(满分10)','自学资料','笔记','语音作业','小书童','备注']; changed = true; } if (!c.rowHeight) { c.rowHeight = 32; changed = true; } if (!c.tableColors) { c.tableColors = { headerBg: '#d9f0e1', headerText: '#1e4620', border: '#b8d4be', rowEven: '#f8fafc' }; changed = true; } });
+        if (changed) saveClasses(classes);
+        const fb = loadFeedback();
+        for (const key in fb) {
+            const entry = fb[key];
+            const records = Array.isArray(entry) ? entry : entry.records;
+            if (Array.isArray(records) && records.length && records[0] && records[0].values === undefined) {
+                const cls = classes.find(c => c.id === key.split('|')[0]);
+                const cols = cls ? cls.columns : ['听写(满分12)','小测(满分10)','自学资料','笔记','语音作业','小书童','备注'];
+                records.forEach(r => { r.values = cols.map(col => r[col] || ''); if (!r.colors) r.colors = cols.map(()=>''); });
+                if (!entry.dateColumns) entry.dateColumns = [...cols];
+                fb[key] = { records: records, dateColumns: entry.dateColumns || [...cols] };
+            }
+        }
+        saveFeedback(fb);
+    }
+
+    function applyTableColors(cls) { if (!cls || !cls.tableColors) return; const root = document.documentElement.style; root.setProperty('--table-header-bg', cls.tableColors.headerBg); root.setProperty('--table-header-text', cls.tableColors.headerText); root.setProperty('--table-border', cls.tableColors.border); root.setProperty('--table-row-even', cls.tableColors.rowEven); }
+
+    window.applyStyleColor = function(key, value) { const cls = getCurrentClass(); if (!cls) return; cls.tableColors[key] = value; saveClasses(loadClasses().map(c => c.id === cls.id ? cls : c)); applyTableColors(cls); };
+    window.applyRowHeight = function() { const cls = getCurrentClass(); if (!cls) return; const val = parseInt(document.getElementById('styleRowHeight').value); if (isNaN(val) || val < 20) return; cls.rowHeight = val; saveClasses(loadClasses().map(c => c.id === cls.id ? cls : c)); renderFeedbackTable(); renderFullTable(); };
+    function refreshStylePanel() { const cls = getCurrentClass(); if (!cls) return; document.getElementById('styleHeaderBg').value = cls.tableColors.headerBg; document.getElementById('styleHeaderText').value = cls.tableColors.headerText; document.getElementById('styleBorder').value = cls.tableColors.border; document.getElementById('styleRowEven').value = cls.tableColors.rowEven; document.getElementById('styleRowHeight').value = cls.rowHeight; }
+
+    window.toggleCollapse = function(btn) { const content = btn.nextElementSibling; content.style.display = content.style.display === 'block' ? 'none' : 'block'; btn.classList.toggle('open', content.style.display === 'block'); };
+
+    window.startDragFloat = function(e) { if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SPAN') return; isDraggingFloat = true; const btn = document.getElementById('floatBtn'); startX = e.touches ? e.touches[0].clientX : e.clientX; startY = e.touches ? e.touches[0].clientY : e.clientY; startLeft = parseInt(btn.style.left) || (window.innerWidth - 72); startTop = parseInt(btn.style.top) || (window.innerHeight - 160); btn.style.transition = 'none'; };
+    window.startDragPopup = function(e) { if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SPAN') return; isDraggingPopup = true; const popup = document.getElementById('toolPopup'); startX = e.touches ? e.touches[0].clientX : e.clientX; startY = e.touches ? e.touches[0].clientY : e.clientY; startLeft = parseInt(popup.style.left) || popup.getBoundingClientRect().left; startTop = parseInt(popup.style.top) || popup.getBoundingClientRect().top; e.preventDefault(); };
+    window.addEventListener('mousemove', function(e) { if (isDraggingFloat) { const btn = document.getElementById('floatBtn'); btn.style.left = (startLeft + e.clientX - startX) + 'px'; btn.style.top = (startTop + e.clientY - startY) + 'px'; } if (isDraggingPopup) { const popup = document.getElementById('toolPopup'); popup.style.left = (startLeft + e.clientX - startX) + 'px'; popup.style.top = (startTop + e.clientY - startY) + 'px'; } });
+    window.addEventListener('touchmove', function(e) { if (isDraggingFloat) { const btn = document.getElementById('floatBtn'); btn.style.left = (startLeft + e.touches[0].clientX - startX) + 'px'; btn.style.top = (startTop + e.touches[0].clientY - startY) + 'px'; } if (isDraggingPopup) { const popup = document.getElementById('toolPopup'); popup.style.left = (startLeft + e.touches[0].clientX - startX) + 'px'; popup.style.top = (startTop + e.touches[0].clientY - startY) + 'px'; } }, { passive: false });
+    window.addEventListener('mouseup', () => { isDraggingFloat = false; isDraggingPopup = false; });
+    window.addEventListener('touchend', () => { isDraggingFloat = false; isDraggingPopup = false; });
+
+    window.togglePopup = function() { if (isDraggingFloat) return; const popup = document.getElementById('toolPopup'); popup.classList.toggle('open'); if (popup.classList.contains('open')) { renderToolItems(); document.getElementById('toolEditPanel').style.display = 'none'; } };
+    window.closePopup = function() { document.getElementById('toolPopup').classList.remove('open'); };
+
+    function renderToolItems() { const tools = loadTools(); document.getElementById('toolItems').innerHTML = tools.map(tool => { if (tool.type === 'text') return `<span class="quick-tag" style="${tool.style}" onmousedown="event.preventDefault(); quickFill('${tool.label.replace(/'/g, "\\'")}')">${tool.label}</span>`; else return `<span class="color-dot" style="background:${tool.color||'white'}; border:${tool.color?'2px solid transparent':'2px dashed #ccc'};" onmousedown="event.preventDefault(); setCellColor('${tool.color||''}')" title="${tool.label||''}"></span>`; }).join(''); }
+    window.openToolEditor = function() { const tools = loadTools(); const panel = document.getElementById('toolEditPanel'); panel.style.display = 'flex'; let html = ''; tools.forEach((tool, i) => { if (tool.type === 'text') { html += `<div class="tool-edit-row"><input type="text" value="${escapeHtml(tool.label)}" data-index="${i}" data-field="label" placeholder="标签文字"><input type="color" value="${tool.style.match(/background:([^;]+)/)?.[1]?.trim()||'#ffffff'}" data-index="${i}" data-field="bg" title="背景色"><input type="color" value="${tool.style.match(/color:([^;]+)/)?.[1]?.trim()||'#000000'}" data-index="${i}" data-field="textColor" title="文字色"><button class="btn btn-xs" onclick="deleteTool(${i})">🗑️</button></div>`; } else { html += `<div class="tool-edit-row"><span style="width:16px;">●</span><input type="color" value="${tool.color||'#ffffff'}" data-index="${i}" data-field="color" title="颜色"><input type="text" value="${escapeHtml(tool.label||'')}" data-index="${i}" data-field="label" placeholder="名称"><button class="btn btn-xs" onclick="deleteTool(${i})">🗑️</button></div>`; } }); html += `<button class="btn btn-xs" onclick="addTool()">+ 添加项</button>`; panel.innerHTML = html; document.getElementById('btnSaveTools').style.display = 'inline-flex'; };
+    window.saveToolChanges = function() { const panel = document.getElementById('toolEditPanel'); const inputs = panel.querySelectorAll('input'); const tools = loadTools(); inputs.forEach(inp => { const idx = parseInt(inp.dataset.index); if (isNaN(idx) || !tools[idx]) return; const field = inp.dataset.field; if (tools[idx].type === 'text') { if (field === 'label') tools[idx].label = inp.value.trim(); else if (field === 'bg') { const hex = inp.value; tools[idx].style = tools[idx].style.replace(/background:[^;]+;?/, `background:${hex};`); } else if (field === 'textColor') { const hex = inp.value; tools[idx].style = tools[idx].style.replace(/color:[^;]+;?/, `color:${hex};`); } } else { if (field === 'color') tools[idx].color = inp.value; else if (field === 'label') tools[idx].label = inp.value.trim(); } }); saveTools(tools); renderToolItems(); panel.style.display = 'none'; panel.innerHTML = ''; document.getElementById('btnSaveTools').style.display = 'none'; };
+    window.deleteTool = function(idx) { const tools = loadTools(); if (tools.length <= 1) return alert('至少保留一项'); tools.splice(idx, 1); saveTools(tools); openToolEditor(); };
+    window.addTool = function() { const tools = loadTools(); tools.push({ type:'text', label:'新标签', style:'background:#e2e8f0; color:#1e293b;' }); saveTools(tools); openToolEditor(); };
+
+    window.quickFill = function(value) { if (!activeCell) return; activeCell.value = value; activeCell.dispatchEvent(new Event('input')); debounceSave(); };
+    window.setCellColor = function(color) { if (!activeCell) return; const td = activeCell.closest('td'); if (td) { td.style.backgroundColor = color || ''; const row = parseInt(activeCell.dataset.row); const col = parseInt(activeCell.dataset.col); const records = getCurrentDayData(); if (records[row]) { if (!records[row].colors) records[row].colors = getCurrentClass().columns.map(()=>''); records[row].colors[col] = color; saveCurrentDay(); } } };
+
+    function switchView(viewName) {
+        activeCell = null;
+        document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        const map = { 'classes':'view-classes', 'feedback':'view-feedback', 'fulltable':'view-fulltable' };
+        if (map[viewName]) document.getElementById(map[viewName]).style.display = 'block';
+        const nav = document.querySelector(`.nav-tab[data-view="${viewName}"]`); if (nav) nav.classList.add('active'); else if (viewName==='fulltable') document.querySelector('.nav-tab[data-view="fulltable"]')?.classList.add('active');
+        const floatBtn = document.getElementById('floatBtn');
+        if (viewName === 'feedback') { floatBtn.style.display = 'flex'; if (!floatBtn.style.left) { floatBtn.style.left = (window.innerWidth - 72) + 'px'; floatBtn.style.top = (window.innerHeight - 160) + 'px'; } } else { floatBtn.style.display = 'none'; closePopup(); }
+        if (viewName==='classes') renderClassList();
+        else if (viewName==='feedback') { renderDateSelector(); renderColumnEditor(); renderFeedbackTable(); refreshStylePanel(); applyTableColors(getCurrentClass()); }
+        else if (viewName==='fulltable') renderFullTable();
+        updateCurrentClassDisplay();
+        activeStudentModal = null;
+        document.querySelectorAll('.student-modal').forEach(m => m.classList.remove('open'));
+    }
+    window.switchView = switchView;
+    window.switchToFeedback = ()=> switchView('feedback');
+    window.switchToFullTable = ()=> switchView('fulltable');
+    function updateCurrentClassDisplay() { const cls = getCurrentClass(); document.getElementById('currentClassName').textContent = cls ? cls.name : '未选择'; }
+
+    // 班级卡片渲染
+    function renderClassList() {
+        const classes = loadClasses();
+        const container = document.getElementById('classListContainer');
+        if (!classes.length) { container.innerHTML = '<div class="empty-state">暂无班级</div>'; return; }
+        container.innerHTML = classes.map(c => `
+            <div>
+                <div class="class-card" onclick="enterFeedbackForClass('${c.id}')">
+                    <span class="class-card-name">${escapeHtml(c.name)}</span>
+                    <div class="class-card-actions" onclick="event.stopPropagation();">
+                        <button class="btn btn-xs" onclick="toggleStudentModal('${c.id}')">👥 名单</button>
+                        <button class="btn btn-xs" onclick="editClassName('${c.id}')">✏️</button>
+                        <button class="btn btn-xs" style="color:var(--danger);" onclick="deleteClass('${c.id}')">🗑️</button>
+                    </div>
+                </div>
+                <div class="student-modal" id="studentModal-${c.id}"></div>
+            </div>
+        `).join('');
+    }
+
+    window.enterFeedbackForClass = function(classId) { currentClassId = classId; switchView('feedback'); };
+
+    window.toggleStudentModal = function(classId) {
+        const modal = document.getElementById(`studentModal-${classId}`);
+        if (!modal) return;
+        if (activeStudentModal === classId) { modal.classList.remove('open'); activeStudentModal = null; }
+        else {
+            document.querySelectorAll('.student-modal').forEach(m => m.classList.remove('open'));
+            modal.classList.add('open'); activeStudentModal = classId;
+            renderStudentListInModal(classId);
+        }
+    };
+
+    function renderStudentListInModal(classId) {
+        const modal = document.getElementById(`studentModal-${classId}`);
+        if (!modal) return;
+        const classes = loadClasses(); const cls = classes.find(c => c.id === classId);
+        if (!cls) return; const students = cls.students || [];
+        modal.innerHTML = `
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <input type="text" class="input" id="studentInput-${classId}" placeholder="输入姓名" style="flex:1; padding:8px; border-radius:12px; border:1px solid var(--border);">
+                <button class="btn btn-sm" onclick="addStudentInModal('${classId}')">➕ 添加</button>
+                <label class="btn btn-outline btn-sm" style="cursor:pointer;">📥 导入Excel<input type="file" accept=".xlsx,.xls" style="display:none;" onchange="importStudentsInModal('${classId}', event)"></label>
+            </div>
+            <div style="margin-top:8px;">${students.length ? students.map((s,i) => `<div class="student-list-item"><span>${escapeHtml(s)}</span><div><button class="btn btn-xs" onclick="editStudentInModal('${classId}', ${i})">✏️</button><button class="btn btn-xs" style="color:var(--danger);" onclick="deleteStudentInModal('${classId}', ${i})">🗑️</button></div></div>`).join('') : '<div class="empty-state">暂无学生</div>'}</div>`;
+    }
+
+    window.addStudentInModal = function(classId) {
+        const input = document.getElementById(`studentInput-${classId}`); if (!input) return;
+        const name = input.value.trim(); if (!name) return alert('请输入姓名');
+        const classes = loadClasses(); const cls = classes.find(c => c.id === classId);
+        if (!cls) return; if (cls.students.includes(name)) return alert('已存在');
+        cls.students.push(name); updateClassStudents(cls); input.value = ''; renderStudentListInModal(classId);
+    };
+    window.editStudentInModal = function(classId, index) {
+        const classes = loadClasses(); const cls = classes.find(c => c.id === classId);
+        if (!cls) return; const old = cls.students[index];
+        const newName = prompt('新姓名', old); if (!newName || !newName.trim() || newName.trim() === old) return;
+        const trimmed = newName.trim(); if (cls.students.includes(trimmed)) return alert('姓名重复');
+        cls.students[index] = trimmed; updateClassStudents(cls); renameInFeedback(old, trimmed); renderStudentListInModal(classId);
+    };
+    window.deleteStudentInModal = function(classId, index) {
+        if (!confirm('确定删除？')) return;
+        const classes = loadClasses(); const cls = classes.find(c => c.id === classId);
+        if (!cls) return; const name = cls.students[index];
+        cls.students.splice(index, 1); updateClassStudents(cls); syncStudentDeletion(name); renderStudentListInModal(classId);
+    };
+    window.importStudentsInModal = function(classId, event) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                const sh = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(sh, { header: 1 });
+                const names = rows.map(r => String(r[0]||'').trim()).filter(n => n);
+                if (!names.length) return alert('未读取到姓名');
+                const classes = loadClasses(); const cls = classes.find(c => c.id === classId);
+                if (!cls) return;
+                if (confirm('确定替换当前名单？点击取消则追加')) cls.students = names;
+                else { const exist = new Set(cls.students); names.forEach(n => { if (!exist.has(n)) cls.students.push(n); }); }
+                updateClassStudents(cls); renderStudentListInModal(classId);
+            } catch(ex) { alert('解析失败'); }
+        };
+        reader.readAsArrayBuffer(file);
+    };
+
+    function updateClassStudents(cls) { const classes = loadClasses(); const idx = classes.findIndex(c => c.id===cls.id); if (idx!==-1) { classes[idx].students = cls.students; saveClasses(classes); } }
+    function syncStudentDeletion(name) { const fb = loadFeedback(); for (const k in fb) if (k.startsWith(currentClassId+'|')) { const entry = fb[k]; const recs = Array.isArray(entry) ? entry : entry.records; const filtered = recs.filter(r => r.name !== name); if (Array.isArray(entry)) fb[k] = filtered; else { entry.records = filtered; if (!entry.records.length) delete fb[k]; } } saveFeedback(fb); }
+    function renameInFeedback(old, nn) { const fb = loadFeedback(); for (const k in fb) if (k.startsWith(currentClassId+'|')) { const recs = Array.isArray(fb[k]) ? fb[k] : fb[k].records; recs.forEach(r => { if (r.name === old) r.name = nn; }); } saveFeedback(fb); }
+
+    window.addClass = function() {
+        const n = document.getElementById('newClassName').value.trim(); if (!n) return alert('请输入班级名称');
+        const classes = loadClasses();
+        const nc = { id: 'c'+Date.now(), name: n, students: [], columns: ['听写(满分12)','小测(满分10)','自学资料','笔记','语音作业','小书童','备注'], rowHeight: 32, tableColors: { headerBg: '#d9f0e1', headerText: '#1e4620', border: '#b8d4be', rowEven: '#f8fafc' } };
+        classes.push(nc); saveClasses(classes); document.getElementById('newClassName').value=''; currentClassId = nc.id;
+        renderClassList();
+        // 新建后自动打开该班级的学生名单弹窗
+        setTimeout(() => {
+            if (window.toggleStudentModal) window.toggleStudentModal(nc.id);
+        }, 80);
+    };
+    window.editClassName = function(id) { const classes = loadClasses(); const c = classes.find(x=>x.id===id); if (!c) return; const n = prompt('新班级名称', c.name); if (n && n.trim()) { c.name = n.trim(); saveClasses(classes); renderClassList(); updateCurrentClassDisplay(); } };
+    window.deleteClass = function(id) { if (!confirm('删除班级及反馈？')) return; let classes = loadClasses().filter(x=>x.id!==id); saveClasses(classes); const fb = loadFeedback(); Object.keys(fb).forEach(k => { if (k.startsWith(id+'|')) delete fb[k]; }); saveFeedback(fb); currentClassId = classes.length ? classes[0].id : null; renderClassList(); if (currentClassId) switchView('classes'); };
+
+    // 日期/表格/导出等完整函数
+    function getDateList() { const fb = loadFeedback(); const dates = new Set(); for (const k in fb) if (k.startsWith(currentClassId+'|') && k !== '_migrated') dates.add(k.split('|')[1]); return Array.from(dates).sort(naturalSort); }
+    function renderDateSelector() { const dates = getDateList(); document.getElementById('dateSelector').innerHTML = dates.map(d => `<span class="date-chip ${d===currentDateLabel?'active':''}"><span onclick="selectDate('${d}')">${escapeHtml(d)}</span><span class="delete-date" onclick="event.stopPropagation();deleteDate('${d}')">×</span></span>`).join(''); document.getElementById('dateLabelInput').value = currentDateLabel; }
+    window.selectDate = function(d) { currentDateLabel = d; renderDateSelector(); renderFeedbackTable(); };
+    window.deleteDate = function(d) { if (!confirm(`删除日期"${d}"及反馈？`)) return; const fb = loadFeedback(); delete fb[feedbackKey(currentClassId, d)]; saveFeedback(fb); const dates = getDateList(); if (dates.length === 0) { const cls = getCurrentClass(); currentDateLabel = 'Day1'; const key = feedbackKey(currentClassId, currentDateLabel); fb[key] = { records: cls.students.map(s => ({ name: s, values: cls.columns.map(()=>''), colors: cls.columns.map(()=>'') })), dateColumns: [...cls.columns] }; saveFeedback(fb); } else { if (!dates.includes(currentDateLabel)) currentDateLabel = dates[0]; } renderDateSelector(); renderFeedbackTable(); };
+    window.deleteCurrentDate = () => window.deleteDate(currentDateLabel);
+    window.renameCurrentDate = function() { const old = currentDateLabel; const n = prompt('新标签', old); if (!n || !n.trim() || n.trim()===old) return; const t = n.trim(); const fb = loadFeedback(); const ok = feedbackKey(currentClassId, old); const nk = feedbackKey(currentClassId, t); if (fb[nk] && !confirm('覆盖？')) return; fb[nk] = fb[ok]; delete fb[ok]; saveFeedback(fb); currentDateLabel = t; renderDateSelector(); renderFeedbackTable(); };
+    window.goToDate = function() { const v = document.getElementById('dateLabelInput').value.trim(); if (!v) return alert('请输入日期标签'); currentDateLabel = v; const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); if (!fb[key]) { const cls = getCurrentClass(); fb[key] = { records: cls.students.map(s => ({ name: s, values: cls.columns.map(()=>''), colors: cls.columns.map(()=>'') })), dateColumns: [...cls.columns] }; saveFeedback(fb); } renderDateSelector(); renderFeedbackTable(); };
+    window.createNewDate = function() { const l = prompt('新日期标签', 'Day'+(getDateList().length+1)); if (!l || !l.trim()) return; currentDateLabel = l.trim(); goToDate(); };
+
+    function getCurrentDayData() { const cls = getCurrentClass(); if (!cls) return []; const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); if (!fb[key]) { fb[key] = { records: cls.students.map(s => ({ name: s, values: cls.columns.map(()=>''), colors: cls.columns.map(()=>'') })), dateColumns: [...cls.columns] }; saveFeedback(fb); } else { const entry = fb[key]; const records = Array.isArray(entry) ? entry : entry.records; if (!entry.dateColumns) entry.dateColumns = [...cls.columns]; const studentNames = cls.students; studentNames.forEach(n => { if (!records.find(r => r.name===n)) records.push({ name: n, values: cls.columns.map(()=>''), colors: cls.columns.map(()=>'') }); }); const trimmed = records.filter(r => studentNames.includes(r.name)); trimmed.forEach(r => { while (r.values.length < entry.dateColumns.length) r.values.push(''); while (r.colors.length < entry.dateColumns.length) r.colors.push(''); }); const order = {}; studentNames.forEach((n,i) => order[n] = i); trimmed.sort((a,b) => (order[a.name]??99) - (order[b.name]??99)); if (Array.isArray(entry)) fb[key] = trimmed; else { entry.records = trimmed; fb[key] = entry; } saveFeedback(fb); } return Array.isArray(fb[key]) ? fb[key] : fb[key].records; }
+    function renderFeedbackTable() { const cls = getCurrentClass(); if (!cls) return; const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); const dateColumns = fb[key]?.dateColumns || cls.columns; const records = getCurrentDayData(); const rh = cls.rowHeight; document.getElementById('feedbackTableHead').innerHTML = `<tr><th>序号</th><th>姓名</th>${dateColumns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`; const tb = document.getElementById('feedbackTableBody'); if (!records.length) { tb.innerHTML = '<tr><td colspan="'+(2+dateColumns.length)+'" class="empty-state">无学生</td></tr>'; return; } tb.innerHTML = records.map((r,idx) => `<tr style="height:${rh}px;"><td>${idx+1}</td><td>${escapeHtml(r.name)}</td>${r.values.map((v,i) => `<td style="background-color:${(r.colors&&r.colors[i])||''};"><input class="cell-input" data-row="${idx}" data-col="${i}" value="${escapeHtml(v)}" onfocus="selectCell(this)" oninput="autoResizeInput(this)"></td>`).join('')}</tr>`).join(''); tb.querySelectorAll('.cell-input').forEach(inp => inp.addEventListener('input', debounceSave)); updateSaveStatus('✅ 已自动保存'); if (activeCell) { const nr = tb.querySelector(`.cell-input[data-row="${activeCell.dataset.row}"][data-col="${activeCell.dataset.col}"]`); if (nr) { nr.classList.add('active-cell-highlight'); activeCell = nr; } } }
+    window.selectCell = function(inp) { if (activeCell) activeCell.classList.remove('active-cell-highlight'); activeCell = inp; activeCell.classList.add('active-cell-highlight'); };
+    function collectTableData() { const records = getCurrentDayData(); document.querySelectorAll('#feedbackTableBody .cell-input').forEach(inp => { const row = parseInt(inp.dataset.row); const col = parseInt(inp.dataset.col); if (records[row]) records[row].values[col] = inp.value.trim(); }); document.querySelectorAll('#feedbackTableBody td').forEach(td => { const inp = td.querySelector('.cell-input'); if (!inp) return; const row = parseInt(inp.dataset.row); const col = parseInt(inp.dataset.col); if (records[row]) { if (!records[row].colors) records[row].colors = new Array(records[row].values.length).fill(''); records[row].colors[col] = td.style.backgroundColor || ''; } }); return records; }
+    function saveCurrentDay() { const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); const data = collectTableData(); if (Array.isArray(fb[key])) fb[key] = data; else fb[key].records = data; saveFeedback(fb); }
+    function debounceSave() { updateSaveStatus('💾...'); clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveCurrentDay(); updateSaveStatus('✅ 已自动保存'); }, 800); }
+    function updateSaveStatus(t) { document.getElementById('saveStatus').textContent = t; }
+    function autoResizeInput(input) { if (!input) return; const span = document.createElement('span'); span.style.visibility = 'hidden'; span.style.position = 'absolute'; span.style.fontSize = getComputedStyle(input).fontSize; span.style.fontFamily = getComputedStyle(input).fontFamily; span.textContent = input.value || ' '; document.body.appendChild(span); const w = Math.min(Math.max(span.offsetWidth + 10, 80), 120); document.body.removeChild(span); input.style.width = w + 'px'; }
+
+    function renderFullTable() { const cls = getCurrentClass(); if (!cls) return; const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); const dateColumns = fb[key]?.dateColumns || cls.columns; const records = getCurrentDayData(); const rh = cls.rowHeight; document.getElementById('fullTableTitleInput').value = `${currentDateLabel} 学情反馈`; document.getElementById('fullTableHead').innerHTML = `<tr><th>序号</th><th>姓名</th>${dateColumns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`; const tb = document.getElementById('fullTableBody'); if (!records.length) { tb.innerHTML = '<tr><td colspan="'+(2+dateColumns.length)+'" class="empty-state">无数据</td></tr>'; return; } tb.innerHTML = records.map((r,idx) => `<tr style="height:${rh}px;"><td>${idx+1}</td><td>${escapeHtml(r.name)}</td>${r.values.map((v,i) => `<td style="background-color:${(r.colors&&r.colors[i])||''};">${escapeHtml(v)}</td>`).join('')}</tr>`).join(''); }
+    function getFullTableTitle() { return document.getElementById('fullTableTitleInput')?.value || `${currentDateLabel} 学情反馈`; }
+
+    // 导出功能
+    window.exportStyledExcel = function() { const cls = getCurrentClass(); if (!cls) return; const records = getCurrentDayData(); const dateColumns = loadFeedback()[feedbackKey(currentClassId, currentDateLabel)]?.dateColumns || cls.columns; const title = getFullTableTitle(); const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial;padding:20px;text-align:center;}h2{text-align:center;}table{border-collapse:collapse;width:100%;}th{background:${cls.tableColors.headerBg};color:${cls.tableColors.headerText};padding:10px;border:1px solid ${cls.tableColors.border};}td{padding:8px;border:1px solid ${cls.tableColors.border};text-align:center;}tr:nth-child(even) td{background:${cls.tableColors.rowEven};}</style></head><body><h2>${title}</h2><table><thead><tr><th>序号</th><th>姓名</th>${dateColumns.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${records.map((r,i) => `<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td>${r.values.map((v,i) => `<td style="background-color:${(r.colors&&r.colors[i])||''};">${escapeHtml(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`; const blob = new Blob([html], { type: 'application/vnd.ms-excel' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${title}.xls`; document.body.appendChild(a); a.click(); a.remove(); };
+    window.downloadCSV = function() { const records = getCurrentDayData(); if (!records.length) return; const dateColumns = loadFeedback()[feedbackKey(currentClassId, currentDateLabel)]?.dateColumns || getCurrentClass().columns; let csv = '\uFEFF序号,姓名,' + dateColumns.join(',') + '\n'; records.forEach((r,i) => { csv += [i+1, r.name, ...r.values].map(c => typeof c === 'string' && (c.includes(',') || c.includes('"')) ? `"${c.replace(/"/g,'""')}"` : c).join(',') + '\n'; }); const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${currentDateLabel}.csv`; document.body.appendChild(a); a.click(); a.remove(); };
+    window.printTable = function() { window.print(); };
+    window.exportAsImage = function() { const wrapper = document.getElementById('fullTableWrapper'); const table = document.getElementById('fullTable'); const origWrapperStyle = wrapper.getAttribute('style') || ''; const origTableStyle = table.getAttribute('style') || ''; wrapper.style.padding = '30px 20px 30px 20px'; wrapper.style.boxSizing = 'border-box'; wrapper.style.overflow = 'visible'; wrapper.style.maxHeight = 'none'; wrapper.style.width = 'fit-content'; wrapper.style.margin = '0 auto'; table.style.minWidth = 'auto'; table.style.width = 'auto'; html2canvas(wrapper, { scale: 2, backgroundColor: '#ffffff' }).then(canvas => { wrapper.setAttribute('style', origWrapperStyle); table.setAttribute('style', origTableStyle); canvas.toBlob(blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = getFullTableTitle() + '.png'; document.body.appendChild(a); a.click(); a.remove(); }); }); };
+    window.exportAllData = function() { const data = { classes: loadClasses(), feedback: loadFeedback() }; const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '全部数据备份.json'; document.body.appendChild(a); a.click(); a.remove(); };
+    window.importAllDataPrompt = function() { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json'; inp.onchange = e => { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = ev => { try { const data = JSON.parse(ev.target.result); if (data.classes && data.feedback) { saveClasses(data.classes); saveFeedback(data.feedback); alert('导入成功'); location.reload(); } } catch (ex) { alert('文件格式错误'); } }; reader.readAsText(file); }; inp.click(); };
+
+    // 列设置
+    function renderColumnEditor() { const cls = getCurrentClass(); if (!cls) return; const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); const columns = fb[key]?.dateColumns || cls.columns; document.getElementById('columnEditor').innerHTML = columns.map((c,i) => `<div style="display:flex;align-items:center;gap:3px;background:#f1f5f9;border-radius:16px;padding:3px 6px;"><input class="th-input" style="width:60px;" value="${escapeHtml(c)}" onchange="updateColumnName(${i},this.value)"><button class="btn btn-xs" style="color:var(--danger);" onclick="deleteColumn(${i})">×</button></div>`).join('') + '<button class="btn btn-xs" onclick="addColumn()">+ 添加列</button>'; }
+    window.updateColumnName = function(i, n) { const cls = getCurrentClass(); if (!cls) return; n = n.trim(); if (!n) return alert('列名不能为空'); const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); if (!fb[key]) getCurrentDayData(); if (!fb[key].dateColumns) fb[key].dateColumns = [...cls.columns]; fb[key].dateColumns[i] = n; saveFeedback(fb); renderColumnEditor(); renderFeedbackTable(); };
+    window.addColumn = function() { const cls = getCurrentClass(); if (!cls) return; const n = prompt('新列名称', '新项目'); if (!n || !n.trim()) return; const name = n.trim(); const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); if (!fb[key]) getCurrentDayData(); if (!fb[key].dateColumns) fb[key].dateColumns = [...cls.columns]; fb[key].dateColumns.push(name); const records = fb[key].records || fb[key]; records.forEach(r => { r.values.push(''); if (!r.colors) r.colors = cls.columns.map(()=>''); r.colors.push(''); }); saveFeedback(fb); renderColumnEditor(); renderFeedbackTable(); };
+    window.deleteColumn = function(i) { const cls = getCurrentClass(); if (!cls) return; const fb = loadFeedback(); const key = feedbackKey(currentClassId, currentDateLabel); if (!fb[key]) getCurrentDayData(); if (fb[key].dateColumns.length <= 1) return alert('至少保留一列'); if (!confirm(`删除"${fb[key].dateColumns[i]}"？`)) return; fb[key].dateColumns.splice(i,1); const records = fb[key].records || fb[key]; records.forEach(r => { r.values.splice(i,1); if (r.colors) r.colors.splice(i,1); }); saveFeedback(fb); renderColumnEditor(); renderFeedbackTable(); };
+
+    window.addEventListener('DOMContentLoaded', () => {
+        migrateData();
+        let classes = loadClasses(); if (!classes.length) saveClasses(defaultClasses());
+        currentClassId = classes[0].id; applyTableColors(classes[0]);
+        if (!localStorage.getItem(STORAGE_TOOLS)) saveTools(DEFAULT_TOOLS);
+        const dates = getDateList(); currentDateLabel = dates.length ? dates[0] : 'Day1';
+        switchView('classes');
+        const floatBtn = document.getElementById('floatBtn');
+        floatBtn.style.left = (window.innerWidth - 72) + 'px';
+        floatBtn.style.top = (window.innerHeight - 160) + 'px';
+    });
+})();
+</script>
+</body>
+</html>
